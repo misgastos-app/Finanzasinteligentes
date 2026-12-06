@@ -366,7 +366,7 @@ function cleanMerchant(s){
   return titleCase(String(s).replace(/[^\wáéíóúñÁÉÍÓÚÑ&.,' -]/g,' ').replace(/\b(s\.?\s?a\.?\s*(de)?\s*c\.?\s?v\.?|s\.?\s?a\.?|ltda\.?|inc\.?)\s*$/i,'').replace(/[,.\s-]+$/,'').replace(/\s{2,}/g,' ').trim()).slice(0,40);
 }
 const itemOk=name=>{
-  if(/precio|desc\b|venta|cant\b|detalle|factura|unitario|total|propina|iva|cambio|efectivo|tarjeta|subtotal|sujetas|exentas|gravad|moneda|cajero|mesero|mesa|caja\b/i.test(norm(name)))return false;
+  if(/precio|desc\b|venta|cant\b|detalle|factura|unitario|total|propina|iva|cambio|efectivo|tarjeta|subtotal|sujetas|exentas|gravad|moneda|cajero|mesero|mesa|caja\b|fecha|hora\b|\bnit\b|\bnrc\b|telefono|direccion|cliente|gracias/i.test(norm(name)))return false;
   const words=name.split(/\s+/).filter(w=>/^[a-záéíóúñ]{2,}$/i.test(w));
   if(!words.some(w=>w.length>=4)&&words.join('').length<7)return false;
   const letters=words.join('').length,all=name.replace(/\s/g,'').length;
@@ -376,6 +376,33 @@ function itemName(line){
   return line.replace(MONEY_RE,' ').replace(/\$/g,' ').replace(/\b[a-z]{2,4}-?\s?\d{3,}\b/gi,' ').replace(/\b\d{3,}\b/g,' ').replace(/^\s*\d+\s*(x\b)?/i,' ').replace(/\s\d+\s*x\s/gi,' ')
     .replace(/[^a-záéíóúñ0-9 ]/gi,' ').replace(/\b\d+\b/g,' ').replace(/\s{2,}/g,' ').trim();
 }
+const KNOWN_MERCHANTS=[['selectos','Super Selectos'],['walmart','Walmart'],['despensa de don juan','La Despensa de Don Juan'],['maxi despensa','Maxi Despensa'],['pricesmart','PriceSmart'],
+ ['campero','Pollo Campero'],['cebollines','Los Cebollines'],['pizza hut','Pizza Hut'],['biggest','Biggest'],['wendy','Wendy\'s'],['mcdonald','McDonald\'s'],['burger king','Burger King'],['starbucks','Starbucks'],
+ ['subway','Subway'],['little caesars','Little Caesars'],['domino','Domino\'s'],['papa john','Papa John\'s'],['taco bell','Taco Bell'],['mister donut','Mister Donut'],['kreef','Kreef'],['tony roma','Tony Roma\'s'],
+ ['applebee','Applebee\'s'],['olive garden','Olive Garden'],['sarita','Sarita'],['pollo real','Pollo Real'],['pollo indio','Pollo Indio'],['san nicolas','Farmacias San Nicolás'],['farmacias economicas','Farmacias Económicas'],
+ ['farmacia economica','Farmacia Económica'],['siman','Simán'],['curacao','La Curacao'],['almacenes prado','Almacenes Prado'],['freund','Freund'],['vidri','Vidrí'],['texaco','Texaco'],['puma energy','Puma'],
+ ['gasolinera puma','Puma'],['shell','Shell'],['cinemark','Cinemark'],['claro','Claro'],['tigo','Tigo'],['digicel','Digicel'],['la pradera','La Pradera'],['super repuestos','Super Repuestos']];
+const GENERIC=/^(restaurante|restaurantes|supermercado|farmacia|farmacias|tienda|servicios|comercial|almacenes|sociedad|anonima|capital|variable|inversiones|grupo|salvador|central|centro|nombre|emisor|factura)$/;
+function lev(a,b){const m=a.length,n=b.length;let p=Array(n+1).fill(0).map((_,j)=>j);for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[n]}
+function fuzzyIn(T,key){if(T.includes(key))return 0;const L=key.length,max=Math.floor(L*.2);if(!max)return 99;let best=99;
+  for(let i=0;i+L<=T.length+1;i++){if(T[i]===' ')continue;const d=lev(key,T.substr(i,L));if(d<best){best=d;if(!d)break}}return best<=max?best:99}
+function knownMerchant(text){
+  const T=' '+norm(text).replace(/[^a-z0-9]+/g,' ')+' ';
+  const fix=(typeof db!=='undefined'&&db&&db.settings&&db.settings.merchantFix)||{};
+  const mine=(typeof db!=='undefined'&&db?db.movements:[]).map(m=>m.merchant).filter(Boolean).map(name=>{
+    const ws=norm(name).replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(w=>w.length>=5&&!GENERIC.test(w)).sort((a,b)=>b.length-a.length);return ws[0]?[ws[0],name]:null}).filter(Boolean);
+  const cand=[...Object.values(fix).map(name=>{const ws=norm(name).replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(w=>w.length>=5&&!GENERIC.test(w)).sort((a,b)=>b.length-a.length);return ws[0]?[ws[0],name]:null}).filter(Boolean),...mine,...KNOWN_MERCHANTS];
+  let best=null,bs=-1;const seen=new Set();
+  for(const[key,name]of cand){if(seen.has(key))continue;seen.add(key);if(key.length<4)continue;
+    const k=key.length<=5?' '+key+' ':key,d=fuzzyIn(T,k);if(d<99){const sc=key.length*2-d*3;if(sc>bs){bs=sc;best=name}}}
+  return best;
+}
+function domainMerchant(text){
+  const m=String(text).toLowerCase().match(/(?:@|www\.)\s?([a-z0-9-]{4,})\.(?:com|net|org|sv|com\.sv|store|shop)/);
+  if(!m||/^(gmail|hotmail|yahoo|outlook|icloud|mh|hacienda|correo|mail|factura|facturacion|dte)$/.test(m[1]))return'';
+  return titleCase(m[1].replace(/-/g,' '));
+}
+const fixDigits=s=>String(s).replace(/([-\/.\s])[oO](?=\d)/g,'$10').replace(/(\d)[oO](?=\d)/g,'$10').replace(/(\d)[lI|](?=\d)/g,'$11').replace(/(\d)[oO](?=\d)/g,'$10');
 function parseTicket(text){
   const lines=String(text||'').split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
   const N=lines.map(norm);
@@ -387,18 +414,21 @@ function parseTicket(text){
       let a=amountsIn(lines[i]);if(!a.length&&lines[i+1])a=amountsIn(lines[i+1]);if(a.length)vals.push(a[a.length-1])}});
     if(vals.length){total=Math.max(...vals);break}}
   if(!total){const all=lines.flatMap(amountsIn).filter(v=>v>0&&v<100000);if(all.length)total=Math.max(...all)}
-  // Comercio: "nombre comercial" > "emisor" > primeras líneas
-  const next=i=>{for(let j=i+1;j<Math.min(i+3,lines.length);j++){const t=lines[j];if((t.match(/[a-záéíóúñ]/gi)||[]).length>=4)return t}return''};
-  let merchant='';const iNC=N.findIndex(l=>/nombre\s*comercial/.test(l)),iEm=N.findIndex(l=>/^\s*emisor\b/.test(l));
-  if(iNC>=0){const t=lines[iNC].replace(/.*nombre\s*comercial\s*:?/i,'').trim();merchant=t.length>3?t:next(iNC)}
+  // Comercio: comercios conocidos/aprendidos > "nombre comercial" > correo o web > "emisor" > primeras líneas
+  const good=t=>{const w=String(t).split(/\s+/).filter(x=>/^[a-záéíóúñ&]{3,}$/i.test(x));return w.some(x=>x.length>=5)&&w.join('').length/String(t).replace(/\s/g,'').length>.7};
+  const next=i=>{for(let j=i+1;j<Math.min(i+3,lines.length);j++){const t=lines[j];if(good(t))return t}return''};
+  let merchant=knownMerchant(text)||'';
+  const iNC=N.findIndex(l=>/n[o0]mbre\s*c[o0]m|c[o0]merc[i1l]a[l1]/.test(l)),iEm=N.findIndex(l=>/^\s*em[i1l]s[o0]r\b/.test(l));
+  if(!merchant&&iNC>=0){const t=lines[iNC].replace(/.*c[o0]merc[i1l]a[l1]\s*:?/i,'').trim();merchant=good(t)?t:next(iNC)}
+  if(!merchant)merchant=domainMerchant(text);
   if(!merchant&&iEm>=0)merchant=next(iEm);
   if(!merchant){const SKIP=/factura|ticket|tiquete|comprobante|credito fiscal|consumidor|nit|nrc|giro|fecha|hora|tel|direccion|caja|cajero|serie|resolucion|autoriz|www\.|http|@|sucursal|documento|dte|codigo|control|tributario|electronico|version|ver\./;
     for(let i=0;i<Math.min(lines.length,8);i++){const l=lines[i],n=N[i],w=l.split(/\s+/).filter(x=>/^[a-záéíóúñ&]{3,}$/i.test(x));
       if(w.length&&w.join('').length>=5&&w.join('').length/l.replace(/\s/g,'').length>.6&&!SKIP.test(n)){merchant=l;break}}}
-  merchant=merchant?cleanMerchant(merchant):'';
+  merchant=merchant?cleanMerchant(merchant.replace(/^([a-z0-9]\s)+/i,'')):'';
   // Fecha: aaaa-mm-dd o dd/mm/aaaa
-  let date='';const T=today(),src=String(text);
-  const di=src.match(/\b(20\d{2})[-\/.](\d{1,2})[-\/.](\d{1,2})\b/);
+  let date='';const T=today(),src=fixDigits(text);
+  const di=src.match(/\b(20\d{2})\s?[-–—_\/.]\s?(\d{1,2})\s?[-–—_\/.]\s?(\d{1,2})\b/);
   if(di){const s=`${di[1]}-${pad(+di[2])}-${pad(+di[3])}`;if(+di[2]<=12&&+di[3]<=31&&s<=T)date=s}
   if(!date){const dm=src.match(/\b(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})\b/);
     if(dm){let d=+dm[1],mo=+dm[2],y=+dm[3];if(y<100)y+=2000;if(mo>12&&d<=12){const t=d;d=mo;mo=t}
@@ -407,11 +437,12 @@ function parseTicket(text){
   let a=N.findIndex(l=>/detalle|descripcion|\bcant\b|producto/.test(l));a=a<0?0:a+1;
   let b=N.findIndex((l,i)=>i>=a&&/sub\s*-?\s*total|ventas\s*no\s*sujetas|ventas\s*exentas|\btotal\b/.test(l));if(b<0)b=lines.length;
   const items=[];let buf='';
-  for(let i=a;i<b;i++){const am=amountsIn(lines[i]),nm=itemName(lines[i]),ok=itemOk(nm);
+  const mk=norm(merchant).replace(/[^a-z]/g,'');
+  for(let i=a;i<b;i++){const am=amountsIn(lines[i]),nm=itemName(lines[i]),ok=itemOk(nm)&&!(mk&&norm(nm).replace(/[^a-z]/g,'').includes(mk.slice(0,10)));
     if(!am.length){if(ok)buf=buf?buf+' '+nm:nm;else if(buf&&/^[a-záéíóúñ ]{4,}$/i.test(nm))buf+=' '+nm}
     else{if(buf){items.push(buf);buf=''}else if(ok)items.push(nm)}}
   if(buf)items.push(buf);
-  const its=[...new Set(items.map(x=>titleCase(x).slice(0,40)))];
+  const its=[...new Set(items.map(x=>titleCase(x.replace(/^([a-z]\s)+/i,'')).slice(0,40)))];
   const pay=detectPayTicket(text),last4=cardLast4(text);
   const category=guessCat(merchant+' '+text,'out');
   const desc=its.length?its.slice(0,3).join(', ')+(its.length>3?` y ${its.length-3} más`:''):(merchant||'Compra');
@@ -869,6 +900,7 @@ function movForm(x,type,pre){
       const m={id:uid(),...rec};
       if(d.repeat){const r={id:uid(),type:rec.type,amount:a,category:rec.category,desc:rec.desc||rec.category,day:Math.min(+d.date.slice(8,10),28),pay:rec.pay,active:true,since:d.date.slice(0,7),skip:[]};db.recurring.push(r);m.recId=r.id}
       if(pre.photo){m.photo=1;photos.put(m.id,pre.photo).catch(()=>{})}
+      if(pre.doc&&pre.merchant&&rec.merchant&&norm(pre.merchant)!==norm(rec.merchant)){db.settings.merchantFix=db.settings.merchantFix||{};db.settings.merchantFix[norm(pre.merchant)]=rec.merchant}
       db.movements.push(m);
     }
     ui.month=d.date.slice(0,7);commit(ed?'Movimiento actualizado':(pre.doc?'Ticket guardado':(d.repeat?'Guardado como fijo mensual':(d.type==='in'?'Ingreso registrado':'Gasto registrado'))));
@@ -943,6 +975,7 @@ async function readDocument(file){
       const c=ocrCanvas(im);msg('Leyendo el ticket…');bar(30);raw=await runOCR(c,bar);info=parseTicket(raw)}
   }catch(e){info=null;if(!failed)failed='No se pudo leer automáticamente (revisa tu conexión a internet). Completa los datos y se guardará igual.'}
   if(!photo&&!info&&!isJson){close();toast('No se pudo abrir el archivo');return}
+  if(info&&info.merchant&&db.settings.merchantFix&&db.settings.merchantFix[norm(info.merchant)])info.merchant=db.settings.merchantFix[norm(info.merchant)];
   const det=[];
   if(info){if(info.total)det.push(`Total ${fmt(info.total)}`);if(info.merchant)det.push(info.merchant);if(info.pay)det.push(PAY[info.pay]+(info.last4?` •••• ${info.last4}`:''));if(info.date)det.push(dateLabel(info.date))}
   close();
