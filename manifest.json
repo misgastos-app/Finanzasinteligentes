@@ -1,0 +1,16 @@
+{
+  "name": "Finanzas Inteligentes",
+  "short_name": "Finanzas",
+  "description": "Controla ingresos, gastos, presupuesto, ahorros y deudas.",
+  "lang": "es",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0B1F33",
+  "theme_color": "#0B1F33",
+  "icons": [
+    { "src": "icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
