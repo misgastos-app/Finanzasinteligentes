@@ -150,6 +150,8 @@ button.item:hover{background:var(--soft)}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 #toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;font-size:14px;font-weight:600;z-index:60;opacity:0;pointer-events:none;transition:.2s}
 #toast.show{opacity:1;pointer-events:auto}
+.legal-body{line-height:1.65;font-size:15px}.legal-body h3{font-size:16px;font-weight:800;margin:22px 0 8px}.legal-body h3:first-of-type{margin-top:18px}.legal-body p{margin:0 0 10px}.legal-body ul{margin:0 0 10px;padding-left:20px}.legal-body li{margin-bottom:6px}
+.legal-solo{padding-top:8px}
 #toast{display:flex;align-items:center;gap:14px;white-space:nowrap}
 #toast button{border:0;background:none;color:#5CC8BA;font-weight:800;padding:4px 2px}
 .btn:active,.qa:active,.nav-btn:active,.chips button:active,.bnav button:active{transform:scale(.97)}
@@ -289,14 +291,14 @@ const PAY_COLOR={efectivo:'#0B7A6C',debito:'#3B6FD4',credito:'#B5470F',transfere
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
 const CAT_WORDS={
   'Restaurantes':['almuerzo','desayuno','cena','restaurante','pupusa','pizza','pollo campero','pollo','hamburguesa','burger','cafe','cafeteria','comida','mcdonald','wendy','kfc','starbucks','taco','sushi','antojo','helado','panaderia','bebida','refresco','delivery','pedidos ya','hugo'],
-  'Alimentación':['supermercado','super ','super','selectos','walmart','despensa','maxi despensa','la colonia','mercado','tienda','verdura','fruta','carne','leche','abarrote','pricesmart','huevos','tortillas'],
+  'Alimentación':['supermercado','super','selectos','despensa familiar','walmart','despensa','maxi despensa','la colonia','mercado','tienda','verdura','fruta','carne','leche','abarrote','pricesmart','huevos','tortillas'],
   'Transporte':['gasolina','combustible','uber','taxi','bus','pasaje','parqueo','estacionamiento','puma','texaco','shell','gasolinera','peaje','mecanico','llanta','aceite','diesel','indrive'],
   'Vivienda':['alquiler','renta','hipoteca','mantenimiento casa','condominio','vivienda'],
   'Servicios':['luz','energia','agua','anda','internet','telefono','celular','cable','claro','tigo','digicel','netflix','spotify','streaming','disney','youtube','propano','recarga','caess','delsur'],
   'Salud':['farmacia','medicina','medicamento','doctor','medico','consulta','hospital','dentista','laboratorio','clinica','optica','san nicolas','economica'],
   'Educación':['colegio','escuela','universidad','curso','libro','matricula','colegiatura','utiles','libreria'],
   'Entretenimiento':['cine','cinemark','juego','concierto','fiesta','salida','paseo','boliche','gimnasio','gym','entrada'],
-  'Compras':['ropa','zapato','zapatos','amazon','shein','temu','regalo','perfume','electronico','siman','ferreteria','farmacia de ropa','accesorio']
+  'Compras':['ropa','zapato','zapatos','amazon','shein','temu','regalo','perfume','electronico','electrodomestico','siman','ferreteria','accesorio','juguete','juguetes','jugueteria','jugueton','articulos deportivos','deportivos','omnisport','adoc','payless','office depot','libreria','bazar','cosmetico','maquillaje','celulares','tienda de ropa']
 };
 const CAT_WORDS_IN={
   'Salario':['salario','sueldo','quincena','planilla','aguinaldo','me pagaron','pago del trabajo'],
@@ -306,9 +308,9 @@ const CAT_WORDS_IN={
 };
 const IN_WORDS=/\b(me pagaron|pagaron|salario|sueldo|quincena|me depositaron|deposito|recibi|ingreso|comision|comisiones|cobre|vendi|venta|ventas|bono|aguinaldo|remesa|me dieron|me transfirieron|me enviaron|gane)\b/;
 function guessCat(t,type){
-  const n=' '+norm(t)+' ',dict=type==='in'?CAT_WORDS_IN:CAT_WORDS;
+  const n=' '+norm(t).replace(/[^a-z0-9]+/g,' ')+' ',dict=type==='in'?CAT_WORDS_IN:CAT_WORDS;
   let best=null,bl=0;
-  for(const[c,ws]of Object.entries(dict))for(const w of ws){if(n.includes(w)&&w.length>bl){best=c;bl=w.length}}
+  for(const[c,ws]of Object.entries(dict))for(const w of ws){const k=' '+norm(w).trim();if(n.includes(k)&&k.length>bl){best=c;bl=k.length}}
   return best||(type==='in'?'Otros ingresos':'Otros gastos');
 }
 function detectPay(t){
@@ -352,7 +354,7 @@ function parseQuick(text){
 }
 const MONEY_RE=/(\d{1,3}(?:[.,]\d{3})+[.,]\d{2}|\d+[.,]\d{2})(?!\d)/g;
 function amountsIn(line){const out=[];let m;MONEY_RE.lastIndex=0;while((m=MONEY_RE.exec(line)))out.push(toAmount(m[1]));return out}
-const titleCase=s=>s.toLowerCase().replace(/(^|[\s(\/-])([a-záéíóúñ])/g,(m,a,b)=>a+b.toUpperCase()).replace(/\b(De|Del|Con|Y|En|A)\b/g,(w,_,i)=>i?w.toLowerCase():w);
+const titleCase=s=>s.toLowerCase().replace(/(^|[\s(\/-])([a-záéíóúñ])/g,(m,a,b)=>a+b.toUpperCase()).replace(/\b(De|Del|Con|Y|En|A)\b/g,(w,_,i)=>i?w.toLowerCase():w).replace(/\b(\d+)([a-z])\b/g,(m,a,b)=>a+b.toUpperCase());
 function detectPayTicket(text){
   const n=norm(text).replace(/(comprobante\s+de\s+)?credito\s+fiscal/g,' ');
   if(/\b(tarjeta\s+de\s+debito|debito|debit)\b/.test(n))return'debito';
@@ -366,35 +368,46 @@ function detectPayTicket(text){
 function cleanMerchant(s){
   return titleCase(String(s).replace(/[^\wáéíóúñÁÉÍÓÚÑ&.,' -]/g,' ').replace(/\b(s\.?\s?a\.?\s*(de)?\s*c\.?\s?v\.?|s\.?\s?a\.?|ltda\.?|inc\.?)\s*$/i,'').replace(/[,.\s-]+$/,'').replace(/\s{2,}/g,' ').trim()).slice(0,40);
 }
+const BANKS=/cuscatlan|agricola|credomatic|\bbac\b|davivienda|promerica|\bvisa\b|master ?card|serfinsa|\bbanco\b|hipotecario|atlantida|banco azul|banco industrial|\bpost?\b|redeban|niubiz/;
+const HEADER_WORDS=/\b(emp|empleado|cliente|mostrador|asesor|vendedor|cajer[oa]|atendido|dui|giro|ticket|tiquete|nrc|nit|codigo|modelo|gracias|ahorro|pago|post|cambio|sucursal|direccion|tel|telefono|fax|resolucion|serie|autorizacion|escanea|descarga|exento|gravado|sujeto|fecha|hora|caja|mesa|mesero|propina|moneda|receptor|emisor|consumidor|factura|documento|control|generacion|sello|version|ver|iva|subtotal|total|precio|descripcion|cant|cantidad|unitario|venta|ventas|desc|descuento|detalle|ruta|pedido|orden|vuelto|efectivo|tarjeta|aprobado)\b/;
 const itemOk=name=>{
-  if(/precio|desc\b|venta|cant\b|detalle|factura|unitario|total|propina|iva|cambio|efectivo|tarjeta|subtotal|sujetas|exentas|gravad|moneda|cajero|mesero|mesa|caja\b|fecha|hora\b|\bnit\b|\bnrc\b|telefono|direccion|cliente|gracias/i.test(norm(name)))return false;
+  const n=norm(name);if(!n||HEADER_WORDS.test(n)||BANKS.test(n))return false;
   const words=name.split(/\s+/).filter(w=>/^[a-záéíóúñ]{2,}$/i.test(w));
-  if(!words.some(w=>w.length>=4)&&words.join('').length<7)return false;
-  const letters=words.join('').length,all=name.replace(/\s/g,'').length;
-  return all>0&&letters/all>.75;
+  if(!words.some(w=>w.length>=4)&&words.join('').length<6)return false;
+  const alnum=(name.match(/[a-z0-9áéíóúñ]/gi)||[]).length,alpha=(name.match(/[a-záéíóúñ]/gi)||[]).length;
+  return alnum>0&&alpha/alnum>.8;
 };
 function itemName(line){
-  return line.replace(MONEY_RE,' ').replace(/\$/g,' ').replace(/\b[a-z]{2,4}-?\s?\d{3,}\b/gi,' ').replace(/\b\d{3,}\b/g,' ').replace(/^\s*\d+\s*(x\b)?/i,' ').replace(/\s\d+\s*x\s/gi,' ')
-    .replace(/[^a-záéíóúñ0-9 ]/gi,' ').replace(/\b\d+\b/g,' ').replace(/\s{2,}/g,' ').trim();
+  return line.replace(MONEY_RE,' ').replace(/\$/g,' ')
+    .replace(/\b[a-z]{0,4}-?\d{3,}[a-z0-9-]*\b/gi,' ')     // códigos y modelos (POS-01831, HAP130167, K009525-2, 186113)
+    .replace(/^\s*\d+\s*(x\b)?/i,' ').replace(/\s\d+\s*x\s/gi,' ')
+    .replace(/[^a-záéíóúñ0-9 ]/gi,' ').replace(/\b\d+\b/g,' ')
+    .replace(/(^|\s)[a-záéíóúñ](?=\s|$)/gi,' ')              // letras sueltas
+    .replace(/\s{2,}/g,' ').trim();
 }
-const KNOWN_MERCHANTS=[['selectos','Super Selectos'],['walmart','Walmart'],['despensa de don juan','La Despensa de Don Juan'],['maxi despensa','Maxi Despensa'],['pricesmart','PriceSmart'],
+const KNOWN_MERCHANTS=[['selectos','Super Selectos'],['walmart','Walmart'],['despensa de don juan','La Despensa de Don Juan'],['despensa familiar','Despensa Familiar'],['maxi despensa','Maxi Despensa'],['pricesmart','PriceSmart'],
  ['campero','Pollo Campero'],['cebollines','Los Cebollines'],['pizza hut','Pizza Hut'],['biggest','Biggest'],['wendy','Wendy\'s'],['mcdonald','McDonald\'s'],['burger king','Burger King'],['starbucks','Starbucks'],
  ['subway','Subway'],['little caesars','Little Caesars'],['domino','Domino\'s'],['papa john','Papa John\'s'],['taco bell','Taco Bell'],['mister donut','Mister Donut'],['kreef','Kreef'],['tony roma','Tony Roma\'s'],
  ['applebee','Applebee\'s'],['olive garden','Olive Garden'],['sarita','Sarita'],['pollo real','Pollo Real'],['pollo indio','Pollo Indio'],['san nicolas','Farmacias San Nicolás'],['farmacias economicas','Farmacias Económicas'],
  ['farmacia economica','Farmacia Económica'],['siman','Simán'],['curacao','La Curacao'],['almacenes prado','Almacenes Prado'],['freund','Freund'],['vidri','Vidrí'],['texaco','Texaco'],['puma energy','Puma'],
- ['gasolinera puma','Puma'],['shell','Shell'],['cinemark','Cinemark'],['claro','Claro'],['tigo','Tigo'],['digicel','Digicel'],['la pradera','La Pradera'],['super repuestos','Super Repuestos']];
-const GENERIC=/^(restaurante|restaurantes|supermercado|farmacia|farmacias|tienda|servicios|comercial|almacenes|sociedad|anonima|capital|variable|inversiones|grupo|salvador|central|centro|nombre|emisor|factura)$/;
+ ['gasolinera puma','Puma'],['shell','Shell'],['cinemark','Cinemark'],['claro','Claro'],['tigo','Tigo'],['digicel','Digicel'],['la pradera','La Pradera'],['super repuestos','Super Repuestos'],
+ ['jugueton','Juguetón'],['juguesal','Juguetón'],['office depot','Office Depot'],['omnisport','Omnisport'],['adoc','ADOC'],['payless','Payless'],['radioshack','RadioShack'],['carrion','Almacenes Carrión'],
+ ['tropigas','Tropigas'],['el rey del pollo','El Rey del Pollo'],['pollo granjero','Pollo Granjero'],['kfc','KFC'],['china wok','China Wok'],['go green','Go Green'],['cafe las americas','Café Las Américas'],
+ ['metrocentro','Metrocentro'],['multiplaza','Multiplaza'],['galerias','Galerías'],['la gran via','La Gran Vía'],['unicomer','Unicomer'],['el gallo mas gallo','El Gallo Más Gallo'],['tienda max','Tienda Max'],
+ ['farmacias brasil','Farmacias Brasil'],['farmacia las americas','Farmacia Las Américas'],['tiendas mass','Tiendas Mass'],['bomba','Bomba'],['nike','Nike'],['adidas','Adidas'],['zara','Zara'],['bershka','Bershka']];
+const GENERIC=/^(restaurante|restaurantes|supermercado|farmacia|farmacias|tienda|tiendas|servicios|comercial|almacenes|sociedad|anonima|capital|variable|inversiones|grupo|salvador|central|centro|nombre|emisor|factura|nueva|miguel|encuentro|cliente|mostrador)$/;
 function lev(a,b){const m=a.length,n=b.length;let p=Array(n+1).fill(0).map((_,j)=>j);for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[n]}
 function fuzzyIn(T,key){if(T.includes(key))return 0;const L=key.length,max=Math.floor(L*.2);if(!max)return 99;let best=99;
   for(let i=0;i+L<=T.length+1;i++){if(T[i]===' ')continue;const d=lev(key,T.substr(i,L));if(d<best){best=d;if(!d)break}}return best<=max?best:99}
+const keyOf=name=>{const ws=norm(name).replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(w=>w.length>=5&&!GENERIC.test(w)).sort((a,b)=>b.length-a.length);return ws[0]||''};
 function knownMerchant(text){
   const T=' '+norm(text).replace(/[^a-z0-9]+/g,' ')+' ';
-  const fix=(typeof db!=='undefined'&&db&&db.settings&&db.settings.merchantFix)||{};
-  const mine=(typeof db!=='undefined'&&db?db.movements:[]).map(m=>m.merchant).filter(Boolean).map(name=>{
-    const ws=norm(name).replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(w=>w.length>=5&&!GENERIC.test(w)).sort((a,b)=>b.length-a.length);return ws[0]?[ws[0],name]:null}).filter(Boolean);
-  const cand=[...Object.values(fix).map(name=>{const ws=norm(name).replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(w=>w.length>=5&&!GENERIC.test(w)).sort((a,b)=>b.length-a.length);return ws[0]?[ws[0],name]:null}).filter(Boolean),...mine,...KNOWN_MERCHANTS];
+  const hasDb=typeof db!=='undefined'&&db;
+  const fix=(hasDb&&db.settings&&db.settings.merchantFix)||{};
+  const mine=(hasDb?db.movements:[]).map(m=>m.merchant).filter(n=>n&&!BANKS.test(norm(n)));
+  const cand=[...Object.values(fix),...mine].map(n=>[keyOf(n),n]).filter(x=>x[0]).concat(KNOWN_MERCHANTS);
   let best=null,bs=-1;const seen=new Set();
-  for(const[key,name]of cand){if(seen.has(key))continue;seen.add(key);if(key.length<4)continue;
+  for(const[key,name]of cand){if(seen.has(key)||key.length<4)continue;seen.add(key);
     const k=key.length<=5?' '+key+' ':key,d=fuzzyIn(T,k);if(d<99){const sc=key.length*2-d*3;if(sc>bs){bs=sc;best=name}}}
   return best;
 }
@@ -403,51 +416,69 @@ function domainMerchant(text){
   if(!m||/^(gmail|hotmail|yahoo|outlook|icloud|mh|hacienda|correo|mail|factura|facturacion|dte)$/.test(m[1]))return'';
   return titleCase(m[1].replace(/-/g,' '));
 }
-const fixDigits=s=>String(s).replace(/([-\/.\s])[oO](?=\d)/g,'$10').replace(/(\d)[oO](?=\d)/g,'$10').replace(/(\d)[lI|](?=\d)/g,'$11').replace(/(\d)[oO](?=\d)/g,'$10');
+const fixDigits=s=>String(s).replace(/([-\/.\s$])[oO](?=\d)/g,'$10').replace(/(\d)[oO](?=\d)/g,'$10').replace(/(\d)[lI|](?=\d)/g,'$11').replace(/(\d)[oO](?=\d)/g,'$10').replace(/(\d)[sS](?=\d)/g,'$15');
 function parseTicket(text){
-  const lines=String(text||'').split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
+  const src=fixDigits(text);
+  const lines=src.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
   const N=lines.map(norm);
-  // Total: palabra clave por prioridad; si hay varias, la mayor (incluye propina/servicio)
-  const KEYS=[/total\s*a\s*pagar/,/total\s*pagado/,/gran\s*total/,/total\s*general/,/importe\s*total/,/total\s*(con\s*)?(propina|servicio)/,/monto\s*total/,/\btotal\b/,/\bimporte\b/];
-  let total=0;
-  for(const k of KEYS){const vals=[];
-    N.forEach((l,i)=>{if(k.test(l)&&!/sub\s*-?\s*total|total\s*(de\s*)?(items|articulos|productos|unidades|cant)|total\s*desc|iva\b|impuesto|exent|gravad|no\s*afecto|no\s*sujet/.test(l)){
-      let a=amountsIn(lines[i]);if(!a.length&&lines[i+1])a=amountsIn(lines[i+1]);if(a.length)vals.push(a[a.length-1])}});
-    if(vals.length){total=Math.max(...vals);break}}
-  if(!total){const all=lines.flatMap(amountsIn).filter(v=>v>0&&v<100000);if(all.length)total=Math.max(...all)}
-  // Comercio: comercios conocidos/aprendidos > "nombre comercial" > correo o web > "emisor" > primeras líneas
-  const good=t=>{const w=String(t).split(/\s+/).filter(x=>/^[a-záéíóúñ&]{3,}$/i.test(x));return w.some(x=>x.length>=5)&&w.join('').length/String(t).replace(/\s/g,'').length>.7};
-  const next=i=>{for(let j=i+1;j<Math.min(i+3,lines.length);j++){const t=lines[j];if(good(t))return t}return''};
-  let merchant=knownMerchant(text)||'';
+  const lastAmt=i=>{let a=amountsIn(lines[i]);if(!a.length&&lines[i+1]&&!/[a-z]{3,}/i.test(lines[i+1]))a=amountsIn(lines[i+1]);return a.length?a[a.length-1]:0};
+  // ---- Comercio
+  const good=t=>{const w=String(t).split(/\s+/).filter(x=>/^[a-záéíóúñ&]{3,}$/i.test(x));const nn=norm(t);
+    return w.some(x=>x.length>=5)&&w.join('').length/String(t).replace(/\s/g,'').length>.7&&!HEADER_WORDS.test(nn)&&!BANKS.test(nn)};
+  const next=i=>{for(let j=i+1;j<Math.min(i+3,lines.length);j++){if(good(lines[j]))return lines[j]}return''};
+  let merchant=knownMerchant(src)||'';
   const iNC=N.findIndex(l=>/n[o0]mbre\s*c[o0]m|c[o0]merc[i1l]a[l1]/.test(l)),iEm=N.findIndex(l=>/^\s*em[i1l]s[o0]r\b/.test(l));
+  const iSA=N.findIndex((l,i)=>i<15&&/s\.?\s?a\.?\s*(de)?\s*c\.?\s?v|\bltda\b/.test(l));
   if(!merchant&&iNC>=0){const t=lines[iNC].replace(/.*c[o0]merc[i1l]a[l1]\s*:?/i,'').trim();merchant=good(t)?t:next(iNC)}
-  if(!merchant)merchant=domainMerchant(text);
+  if(!merchant)merchant=domainMerchant(src);
+  if(!merchant&&iSA>=0){merchant=[lines[iSA+1],lines[iSA-1]].find(t=>t&&good(t)&&t.split(/\s+/).length<=5)||''}
   if(!merchant&&iEm>=0)merchant=next(iEm);
-  if(!merchant){const SKIP=/factura|ticket|tiquete|comprobante|credito fiscal|consumidor|nit|nrc|giro|fecha|hora|tel|direccion|caja|cajero|serie|resolucion|autoriz|www\.|http|@|sucursal|documento|dte|codigo|control|tributario|electronico|version|ver\./;
-    for(let i=0;i<Math.min(lines.length,8);i++){const l=lines[i],n=N[i],w=l.split(/\s+/).filter(x=>/^[a-záéíóúñ&]{3,}$/i.test(x));
-      if(w.length&&w.join('').length>=5&&w.join('').length/l.replace(/\s/g,'').length>.6&&!SKIP.test(n)){merchant=l;break}}}
+  if(!merchant&&iSA>=0)merchant=lines[iSA];
+  if(!merchant){for(let i=0;i<Math.min(lines.length,10);i++)if(good(lines[i])&&lines[i].split(/\s+/).length<=5){merchant=lines[i];break}}
   merchant=merchant?cleanMerchant(merchant.replace(/^([a-z0-9]\s)+/i,'')):'';
-  // Fecha: aaaa-mm-dd o dd/mm/aaaa
-  let date='';const T=today(),src=fixDigits(text);
-  const di=src.match(/\b(20\d{2})\s?[-–—_\/.]\s?(\d{1,2})\s?[-–—_\/.]\s?(\d{1,2})\b/);
-  if(di){const s=`${di[1]}-${pad(+di[2])}-${pad(+di[3])}`;if(+di[2]<=12&&+di[3]<=31&&s<=T)date=s}
-  if(!date){const dm=src.match(/\b(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})\b/);
+  // ---- Fecha (prefiere la línea "Fecha")
+  let date='';const T=today();
+  const tryDate=s=>{const di=s.match(/\b(20\d{2})\s?[-–—_\/.]\s?(\d{1,2})\s?[-–—_\/.]\s?(\d{1,2})\b/);
+    if(di){const r=`${di[1]}-${pad(+di[2])}-${pad(+di[3])}`;if(+di[2]>=1&&+di[2]<=12&&+di[3]>=1&&+di[3]<=31&&r<=T)return r}
+    const dm=s.match(/\b(\d{1,2})\s?[\/\-.]\s?(\d{1,2})\s?[\/\-.]\s?(20\d{2}|\d{2})\b/);
     if(dm){let d=+dm[1],mo=+dm[2],y=+dm[3];if(y<100)y+=2000;if(mo>12&&d<=12){const t=d;d=mo;mo=t}
-      if(mo>=1&&mo<=12&&d>=1&&d<=31&&y>=2015){const s=`${y}-${pad(mo)}-${pad(d)}`;if(s<=T)date=s}}}
-  // Productos: sección de detalle; nombre en una o varias líneas, precio en la misma o la siguiente
-  let a=N.findIndex(l=>/detalle|descripcion|\bcant\b|producto/.test(l));a=a<0?0:a+1;
-  let b=N.findIndex((l,i)=>i>=a&&/sub\s*-?\s*total|ventas\s*no\s*sujetas|ventas\s*exentas|\btotal\b/.test(l));if(b<0)b=lines.length;
-  const items=[];let buf='';
-  const mk=norm(merchant).replace(/[^a-z]/g,'');
-  for(let i=a;i<b;i++){const am=amountsIn(lines[i]),nm=itemName(lines[i]),ok=itemOk(nm)&&!(mk&&norm(nm).replace(/[^a-z]/g,'').includes(mk.slice(0,10)));
-    if(!am.length){if(ok)buf=buf?buf+' '+nm:nm;else if(buf&&/^[a-záéíóúñ ]{4,}$/i.test(nm))buf+=' '+nm}
-    else{if(buf){items.push(buf);buf=''}else if(ok)items.push(nm)}}
-  if(buf)items.push(buf);
-  const its=[...new Set(items.map(x=>titleCase(x.replace(/^([a-z]\s)+/i,'')).slice(0,40)))];
-  const pay=detectPayTicket(text),last4=cardLast4(text);
-  const category=guessCat(merchant+' '+text,'out');
+      if(mo>=1&&mo<=12&&d>=1&&d<=31&&y>=2015){const r=`${y}-${pad(mo)}-${pad(d)}`;if(r<=T)return r}}return''};
+  const fl=lines.find(l=>/fecha/i.test(l));if(fl)date=tryDate(fl);if(!date)date=tryDate(src);
+  // ---- Productos
+  let b=N.findIndex(l=>/sub\s*-?\s*total|ventas\s*no\s*sujetas|ventas\s*exentas|gravad|\btotal\b/.test(l));if(b<0)b=lines.length;
+  let a=N.findIndex((l,i)=>i<b&&/detalle|descripcion|\bcant\b|producto|articulo\b/.test(l));
+  if(a<0){a=0;N.forEach((l,i)=>{if(i<b&&/cliente|asesor|vendedor|cajer|pago\s*:|\bdui\b|\bnrc\b|\bnit\b|\bgiro\b|fecha|\bcaja\b|\bemp\b|mesero/.test(l))a=i})}
+  a=a+1;
+  const raw=[];let buf='',bufHasPrice=false;
+  for(let i=a;i<b;i++){const n=N[i];if(/^\s*desc|descuento|ahorro/.test(n))continue;
+    const am=amountsIn(lines[i]),nm=itemName(lines[i]),ok=itemOk(nm);
+    if(!am.length){if(ok){if(buf&&bufHasPrice){raw.push([buf,0]);buf=''}buf=buf?buf+' '+nm:nm;bufHasPrice=false}else if(buf&&/^[a-záéíóúñ ]{4,}$/i.test(nm)&&!HEADER_WORDS.test(norm(nm)))buf+=' '+nm}
+    else{const price=am[am.length-1];if(buf){raw.push([buf,price]);buf=''}else if(ok)raw.push([nm,price])}}
+  if(buf)raw.push([buf,0]);
+  const cnt={},order=[];let itemSum=0;
+  raw.forEach(([nm,p])=>{const t=titleCase(nm).slice(0,40);if(!cnt[t]){cnt[t]=0;order.push(t)}cnt[t]++;itemSum+=p});
+  const its=order.map(t=>cnt[t]>1?`${t} (x${cnt[t]})`:t);
+  itemSum=Math.round(itemSum*100)/100;
+  // ---- Total: votación entre total, subtotal/gravadas, pago con tarjeta/efectivo y suma de productos
+  const votes={},add=(v,w,why)=>{if(!(v>0&&v<100000))return;const k=v.toFixed(2);votes[k]=votes[k]||{v,w:0,strong:0};votes[k].w+=w;if(why==='total')votes[k].strong+=1};
+  const SKIP_T=/sub\s*-?\s*total|total\s*(de\s*)?(items|articulos|productos|unidades|cant)|total\s*desc|ahorro|descuento|iva\b|impuesto|exent|no\s*afecto|no\s*sujet|letras|cientos?|mil\b/;
+  const STRONG=[/total\s*a\s*pagar/,/total\s*pagado/,/gran\s*total/,/total\s*general/,/importe\s*total/,/total\s*(con\s*)?(propina|servicio)/];
+  let strongFound=false;
+  N.forEach((l,i)=>{if(SKIP_T.test(l))return;if(STRONG.some(k=>k.test(l))){add(lastAmt(i),4,'total');strongFound=true}});
+  N.forEach((l,i)=>{if(SKIP_T.test(l))return;if(!STRONG.some(k=>k.test(l))&&/\btotal\b|monto\s*total/.test(l))add(lastAmt(i),strongFound?1:3,'total')});
+  N.forEach((l,i)=>{if(/sub\s*-?\s*total|gravad/.test(l)&&!/no\s*sujet|exent/.test(l))add(lastAmt(i),1)});
+  N.forEach((l,i)=>{if(/credomatic|tarjeta|\bvisa\b|master|efectivo|\bpago\b|cuscatlan|agricola|davivienda|promerica|serfinsa/.test(l)&&!/cambio|vuelto/.test(l)){const a2=amountsIn(lines[i]);if(a2.length)add(a2[a2.length-1],2)}});
+  if(raw.filter(r=>r[1]>0).length)add(itemSum,2);
+  let total=0,bw=-1;Object.values(votes).forEach(o=>{const sc=o.w+o.strong*.5;if(sc>bw){bw=sc;total=o.v}});
+  if(!total){const all=lines.flatMap(amountsIn).filter(v=>v>0&&v<100000);if(all.length)total=Math.max(...all)}
+  // ---- Forma de pago y categoría
+  const pay=detectPayTicket(src),last4=cardLast4(src);
+  const giro=(lines.find(l=>/giro|actividad/i.test(l))||'');
+  let category='';const prev=(typeof db!=='undefined'&&db?db.movements:[]).slice().reverse().find(m=>m.merchant&&merchant&&norm(m.merchant)===norm(merchant));
+  if(prev)category=prev.category;
+  if(!category){const g=guessCat(merchant+' '+its.join(' ')+' '+giro,'out');category=g!=='Otros gastos'?g:guessCat(src,'out')}
   const desc=its.length?its.slice(0,3).join(', ')+(its.length>3?` y ${its.length-3} más`:''):(merchant||'Compra');
-  return{total:Math.round(total*100)/100,merchant,date,pay,last4,category,desc:desc.slice(0,80),items:its};
+  return{total:Math.round(total*100)/100,merchant,date,pay,last4,category,desc:desc.slice(0,80),items:its,itemSum};
 }
 /* Factura electrónica (DTE de Hacienda, archivo .json) */
 function parseDTE(o){
@@ -554,12 +585,13 @@ function animateCounts(){
     el.textContent=fmt(0);requestAnimationFrame(step)});
 }
 const VIEWS=[['inicio','Inicio','home'],['movimientos','Movimientos','list'],['fijos','Fijos','repeat'],['presupuesto','Presupuesto','budget'],['ahorros','Ahorros','goal'],['deudas','Deudas','card'],['calendario','Calendario','cal'],['reportes','Reportes','chart'],['retos','Retos','trophy'],['asistente','Asistente IA','spark'],['ajustes','Ajustes','gear']];
-const view=()=>{const h=location.hash.slice(1);return VIEWS.some(v=>v[0]===h)?h:'inicio'};
+const view=()=>{const h=location.hash.slice(1);return VIEWS.some(v=>v[0]===h)||LEGAL_KEYS.includes(h)?h:'inicio'};
+const LEGAL_KEYS=['privacidad','terminos'];
 
 /* ---------- Render principal ---------- */
 function render(){
   const app=document.getElementById('app');
-  if(!db){app.innerHTML=onboarding();lastView=null;return}
+  if(!db){const h=location.hash.slice(1);app.innerHTML=LEGAL_KEYS.includes(h)?`<div class="wrap" style="max-width:760px">${legalPage(h,true)}</div>`:onboarding();lastView=null;window.scrollTo(0,0);return}
   if(locked){app.innerHTML=lockScreen();lastView=null;return}
   const v=view(),entering=v!==lastView||ui.anim;lastView=v;ui.anim=false;
   const side=VIEWS.map(([k,l,i])=>`<button class="nav-btn ${v===k?'on':''}" data-act="go" data-v="${k}">${ic(i)}${l}</button>`).join('');
@@ -567,7 +599,7 @@ function render(){
   const bottom=bn.map(([k,l,i])=>k==='__add'?`<button class="fab" data-act="add-mov" aria-label="Agregar movimiento">${ic('plus',26)}</button>`:
     `<button class="${v===k||(k==='__more'&&!['inicio','movimientos','reportes'].includes(v))?'on':''}" data-act="${k==='__more'?'more':'go'}" data-v="${k}">${ic(i,22)}${l}</button>`).join('');
   app.innerHTML=`<div class="layout"><aside class="side"><div class="brand"><span class="logo">${brand(22)}</span><span style="line-height:1.1">Finanzas<br><span style="font-weight:600;font-size:11px;letter-spacing:2.4px;color:var(--muted)">INTELIGENTES</span></span></div>${side}<div class="spacer"></div><button class="btn btn-pri" data-act="add-mov">${ic('plus',18)}Nuevo movimiento</button></aside>
-  <main class="main"><div class="wrap ${entering?'enter':''}">${R[v]()}</div></main><nav class="bnav" aria-label="Navegación">${bottom}</nav></div>`;
+  <main class="main"><div class="wrap ${entering?'enter':''}" ${LEGAL_KEYS.includes(v)?'style="max-width:820px"':''}>${LEGAL_KEYS.includes(v)?legalPage(v):R[v]()}</div></main><nav class="bnav" aria-label="Navegación">${bottom}</nav></div>`;
   const pf=document.getElementById('payf');if(pf)pf.onchange=e=>{ui.pay=e.target.value;render()};
   const qf=document.getElementById('quickf');if(qf){const qi=document.getElementById('qin'),qp=document.getElementById('qprev');
     qi.oninput=()=>{qp.innerHTML=quickPreview(qi.value)};qf.onsubmit=e=>{e.preventDefault();quickSave(qi.value)}}
@@ -897,6 +929,72 @@ function chForm(){
   const k=f.querySelector('#c_k'),upd=()=>{const v=k.value;f.querySelector('#c_catw').hidden=v==='save';f.querySelector('#c_dw').hidden=v!=='nospend';f.querySelector('#c_aw').hidden=v==='nospend'};k.onchange=upd;upd();
 }
 
+/* ---------- Política de privacidad y Términos de uso ---------- */
+const LEGAL_DATE='6 de diciembre de 2026',LEGAL_CONTACT='[CORREO DE CONTACTO]';
+const LEGAL={
+privacidad:{title:'Política de privacidad',html:`
+<p>En <b>Finanzas Inteligentes</b> tu información financiera es tuya. Esta política explica qué datos usa la aplicación, dónde se guardan y qué control tienes sobre ellos.</p>
+<h3>1. Resumen</h3>
+<ul><li>No necesitas crear una cuenta ni dar tu correo o contraseña.</li><li>Todo lo que registras se guarda <b>solo en tu teléfono o computadora</b>, dentro del navegador.</li><li>No tenemos servidores que reciban tus movimientos, fotos de tickets ni ningún otro dato tuyo.</li><li>No vendemos, compartimos ni usamos tus datos con fines publicitarios.</li></ul>
+<h3>2. Qué datos guarda la aplicación</h3>
+<ul><li><b>Datos que tú ingresas:</b> nombre (opcional), moneda, ingresos, gastos, comercios, categorías, formas de pago, presupuestos, metas de ahorro, deudas, gastos fijos y retos.</li><li><b>Fotos y documentos de tickets:</b> las imágenes, PDF o facturas electrónicas que eliges se procesan y guardan en tu dispositivo.</li><li><b>Preferencias de seguridad:</b> si activas el PIN, se guarda una versión cifrada (hash) del código, nunca el número tal cual.</li></ul>
+<h3>3. Dónde se guardan</h3>
+<p>Los datos se almacenan en el almacenamiento local del navegador de tu dispositivo (localStorage e IndexedDB). Por eso: no se sincronizan entre dispositivos; si borras los datos del navegador, desinstalas la app o cambias de teléfono, se pierden, salvo que tengas una copia de seguridad; y las fotos de tickets no se incluyen en la copia de seguridad.</p>
+<h3>4. Cámara, fotos y archivos</h3>
+<p>La aplicación solo accede a la cámara o a tus archivos cuando tú tocas <b>Escanear ticket</b> o <b>Subir documento</b>, y únicamente a la foto o archivo que eliges. La lectura del ticket (reconocimiento de texto) se realiza <b>en tu propio dispositivo</b>; la imagen no se envía a ningún servidor.</p>
+<h3>5. Servicios de terceros</h3>
+<p>Para funcionar, la aplicación se conecta a estos servicios, que pueden registrar datos técnicos como tu dirección IP y tipo de navegador, según sus propias políticas:</p>
+<ul><li><b>GitHub Pages</b> (GitHub, Inc.): aloja la aplicación.</li><li><b>Google Fonts</b>: descarga el tipo de letra.</li><li><b>jsDelivr</b> y <b>cdnjs</b>: descargan las herramientas para leer tickets, leer PDF y generar el PDF del estado de cuenta, solo cuando usas esas funciones.</li></ul>
+<p>Ninguno de estos servicios recibe tus movimientos, montos, fotos ni documentos.</p>
+<h3>6. Cuando tú compartes información</h3>
+<p>Si exportas tus movimientos, descargas una copia de seguridad, compartes tu estado de cuenta o agregas recordatorios al calendario, el archivo se crea en tu dispositivo y tú decides a quién o a qué aplicación enviarlo. A partir de ese momento, su tratamiento depende de esa aplicación o persona.</p>
+<h3>7. Asistente financiero</h3>
+<p>El asistente funciona dentro de la aplicación con reglas que analizan tus datos en tu dispositivo. No envía tu información a servicios de inteligencia artificial externos.</p>
+<h3>8. Seguridad</h3>
+<p>El bloqueo con PIN evita que otra persona abra la aplicación en tu dispositivo, pero no cifra los datos guardados. Te recomendamos proteger tu teléfono con código, Face ID o huella y hacer copias de seguridad periódicas.</p>
+<h3>9. Tus derechos y control</h3>
+<p>Puedes consultar, corregir, exportar o eliminar tu información en cualquier momento desde la aplicación. Para borrar todo, ve a <b>Ajustes › Borrar todos los datos</b> o elimina los datos del sitio en la configuración de tu navegador. Como no guardamos tus datos, no podemos recuperarlos si se borran.</p>
+<h3>10. Menores de edad</h3>
+<p>La aplicación está pensada para personas mayores de 18 años. Los menores pueden usarla con la supervisión de su madre, padre o tutor.</p>
+<h3>11. Cambios a esta política</h3>
+<p>Podemos actualizar esta política cuando la aplicación cambie. La fecha de la última actualización aparece al inicio. Si el cambio es importante, lo avisaremos dentro de la aplicación.</p>
+<h3>12. Contacto</h3>
+<p>Para dudas sobre privacidad escríbenos a: <b>${LEGAL_CONTACT}</b></p>`},
+terminos:{title:'Términos de uso',html:`
+<p>Al usar <b>Finanzas Inteligentes</b> aceptas estos términos. Si no estás de acuerdo, por favor no utilices la aplicación.</p>
+<h3>1. Qué es la aplicación</h3>
+<p>Finanzas Inteligentes es una herramienta gratuita para registrar y organizar ingresos, gastos, presupuestos, ahorros y deudas, ver reportes y recibir recomendaciones generales. Funciona en el navegador y guarda la información en tu dispositivo.</p>
+<h3>2. No es asesoría financiera</h3>
+<p>Los cálculos, reportes, recomendaciones del asistente y retos son <b>orientación general</b> basada en los datos que tú registras. No constituyen asesoría financiera, contable, legal ni fiscal, y no garantizan resultados. Para decisiones importantes consulta con un profesional.</p>
+<h3>3. Exactitud de la información</h3>
+<p>Los resultados dependen de que los datos ingresados sean correctos. La lectura automática de tickets y documentos puede cometer errores (montos, comercio, fecha o forma de pago); por eso la aplicación te pide confirmar antes de guardar. Eres responsable de revisar la información.</p>
+<h3>4. Tus datos y copias de seguridad</h3>
+<p>Tu información se guarda solo en tu dispositivo. Eres responsable de hacer copias de seguridad. No nos hacemos responsables por la pérdida de datos causada por borrar el navegador, cambiar o perder el dispositivo, olvidar el PIN, fallas del dispositivo o del navegador.</p>
+<h3>5. Uso adecuado</h3>
+<p>Te comprometes a usar la aplicación de forma lícita y personal, sin intentar dañarla, copiarla para fines comerciales sin autorización, ni usarla para registrar actividades ilegales.</p>
+<h3>6. Disponibilidad</h3>
+<p>La aplicación se ofrece <b>“tal como está”</b> y <b>“según disponibilidad”</b>. Podemos mejorarla, cambiar funciones o suspenderla en cualquier momento. Algunas funciones (lectura de tickets y PDF) necesitan conexión a internet y servicios de terceros que pueden fallar.</p>
+<h3>7. Servicios de terceros</h3>
+<p>La aplicación usa servicios de terceros (GitHub Pages, Google Fonts, jsDelivr y cdnjs) y funciones de tu teléfono como compartir y calendario. Su uso se rige por las condiciones de cada proveedor.</p>
+<h3>8. Propiedad intelectual</h3>
+<p>El nombre, el logotipo y el diseño de Finanzas Inteligentes pertenecen a su creador. Los datos que registras son tuyos.</p>
+<h3>9. Limitación de responsabilidad</h3>
+<p>En la medida permitida por la ley, el creador de la aplicación no será responsable por pérdidas económicas, decisiones financieras, pérdida de datos ni daños derivados del uso o la imposibilidad de usar la aplicación.</p>
+<h3>10. Cambios a estos términos</h3>
+<p>Podemos actualizar estos términos. La fecha de la última actualización aparece al inicio. Si sigues usando la aplicación después de un cambio, se entiende que aceptas la nueva versión.</p>
+<h3>11. Ley aplicable</h3>
+<p>Estos términos se rigen por las leyes de la República de El Salvador.</p>
+<h3>12. Contacto</h3>
+<p>Para dudas o comentarios escríbenos a: <b>${LEGAL_CONTACT}</b></p>`}
+};
+function legalPage(k,standalone){
+  const L=LEGAL[k],other=k==='privacidad'?'terminos':'privacidad';
+  return`<div class="legal ${standalone?'legal-solo':''}"><button class="link" data-act="go" data-v="${standalone?'':'ajustes'}" style="display:flex;align-items:center;gap:6px;margin-bottom:10px">${ic('left',18)}${standalone?'Volver':'Ajustes'}</button>
+  <h1 style="font-size:26px;font-weight:800;letter-spacing:-.4px">${L.title}</h1><p class="small muted" style="margin:6px 0 18px">Finanzas Inteligentes · Última actualización: ${LEGAL_DATE}</p>
+  <div class="card legal-body">${L.html}</div>
+  <p class="small" style="margin-top:16px"><button class="link" data-act="go" data-v="${other}">Ver ${LEGAL[other].title.toLowerCase()}</button></p></div>`;
+}
+
 /* ---------- Asistente (Paso 9) ---------- */
 const QUICK=['¿Cómo organizo lo que me sobra?','¿En qué estoy gastando de más?','¿Voy a llegar a mis metas?','¿Cómo voy con mis deudas?','Resumen de mi mes'];
 function answer(q){
@@ -954,6 +1052,7 @@ R.ajustes=()=>{
   <div class="card"><div class="card-h"><h2>Seguridad</h2>${db.settings.pinHash?'<span class="badge ok">PIN activado</span>':'<span class="badge">Sin PIN</span>'}</div>
   <p class="small muted" style="line-height:1.5;margin-bottom:14px">${db.settings.pinHash?'La app pide tu PIN al abrirla y al volver después de un minuto fuera.':'Protege tus finanzas con un código de 4 dígitos para que nadie las vea si toma tu teléfono.'}</p>
   <div class="grid" style="gap:10px">${db.settings.pinHash?`<button class="btn" data-act="lock-now">${ic('lock',18)}Bloquear ahora</button><button class="btn" data-act="pin-set">Cambiar PIN</button><button class="btn btn-danger" data-act="pin-off">Quitar PIN</button>`:`<button class="btn btn-pri" data-act="pin-set">${ic('lock',18)}Activar bloqueo con PIN</button>`}</div></div>
+  <div class="card"><div class="card-h"><h2>Legal</h2></div><div class="grid" style="gap:10px"><button class="btn" data-act="go" data-v="privacidad">Política de privacidad</button><button class="btn" data-act="go" data-v="terminos">Términos de uso</button></div><p class="xs muted" style="margin-top:12px">Tus datos se guardan solo en este dispositivo. No tenemos servidores que los reciban.</p></div>
   <div class="card"><div class="card-h"><h2>Instalar en tu teléfono</h2></div><p class="small muted" style="line-height:1.6">${matchMedia('(display-mode: standalone)').matches||navigator.standalone?'Ya estás usando la app instalada. Funciona aunque no tengas internet.':'<b>iPhone:</b> abre esta página en Safari, toca Compartir y elige “Agregar a pantalla de inicio”.<br><b>Android:</b> en Chrome, toca el menú ⋮ y elige “Instalar app”.<br>Así se abre a pantalla completa y funciona sin internet.'}</p></div></div>`;
 };
 function onboarding(){
@@ -962,7 +1061,7 @@ function onboarding(){
   <form id="onbf"><div class="fld"><label for="on">¿Cómo te llamas?</label><input id="on" name="name" placeholder="Tu nombre" autocomplete="given-name"></div>
   <div class="fld"><label for="oc">Moneda</label><select id="oc" name="currency"><option>USD</option><option>EUR</option><option>MXN</option><option>GTQ</option><option>HNL</option><option>NIO</option><option>CRC</option><option>COP</option></select></div>
   <div class="grid" style="gap:10px"><button class="btn btn-pri" data-act="start" data-s="0" type="button">Empezar</button><button class="btn" data-act="start" data-s="1" type="button">Ver con datos de ejemplo</button></div></form>
-  <p class="xs muted" style="margin-top:16px">Sin cuentas ni contraseñas: tus datos se guardan en tu dispositivo.</p></div></div>`;
+  <p class="xs muted" style="margin-top:16px;line-height:1.5">Sin cuentas ni contraseñas: tus datos se guardan en tu dispositivo. Al continuar aceptas los <button class="link xs" style="padding:0" data-act="go" data-v="terminos">Términos de uso</button> y la <button class="link xs" style="padding:0" data-act="go" data-v="privacidad">Política de privacidad</button>.</p></div></div>`;
 }
 
 /* ---------- Bloqueo con PIN ---------- */
@@ -1087,11 +1186,30 @@ function pickFile(mode){
 }
 function loadImage(file){return new Promise((res,rej)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{res(im);setTimeout(()=>URL.revokeObjectURL(u),1000)};im.onerror=rej;im.src=u})}
 function drawScaled(src,max){const w=src.width,h=src.height,k=Math.min(1,max/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.round(w*k);c.height=Math.round(h*k);c.getContext('2d').drawImage(src,0,0,c.width,c.height);return c}
+function findPaper(src){
+  // Busca el papel del ticket (zona clara sobre fondo más oscuro) para leer solo esa parte con más resolución
+  const k=Math.min(1,320/Math.max(src.width,src.height)),w=Math.max(1,Math.round(src.width*k)),h=Math.max(1,Math.round(src.height*k));
+  const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');g.drawImage(src,0,0,w,h);
+  const d=g.getImageData(0,0,w,h).data,Y=new Uint8Array(w*h),hist=new Array(256).fill(0);
+  for(let i=0;i<w*h;i++){const y=(d[i*4]*.299+d[i*4+1]*.587+d[i*4+2]*.114)|0;Y[i]=y;hist[y]++}
+  let sum=0,sumB=0,wB=0,max=0,th=160;for(let t=0;t<256;t++)sum+=t*hist[t];
+  for(let t=0;t<256;t++){wB+=hist[t];if(!wB)continue;const wF=w*h-wB;if(!wF)break;sumB+=t*hist[t];const mB=sumB/wB,mF=(sum-sumB)/wF,v=wB*wF*(mB-mF)*(mB-mF);if(v>max){max=v;th=t}}
+  const col=new Array(w).fill(0),row=new Array(h).fill(0);
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(Y[y*w+x]>th){col[x]++;row[y]++}
+  const span=(arr,n,f)=>{let a=0,b=arr.length-1;while(a<b&&arr[a]<n*f)a++;while(b>a&&arr[b]<n*f)b--;return[a,b]};
+  const[x0,x1]=span(col,h,.25),[y0,y1]=span(row,w,.12);
+  const bw=x1-x0+1,bh=y1-y0+1;if(bw<w*.12||bh<h*.2||bw*bh>w*h*.92)return null;
+  const mx=bw*.04,my=bh*.02;
+  return{x:Math.max(0,(x0-mx)/k),y:Math.max(0,(y0-my)/k),w:Math.min(src.width,(bw+2*mx)/k),h:Math.min(src.height,(bh+2*my)/k)};
+}
 function ocrCanvas(src){
-  // Más resolución para tickets largos y angostos, en gris y con más contraste
-  const w=src.width,h=src.height,k=Math.min(2,3400/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.round(w*k);c.height=Math.round(h*k);
-  const g=c.getContext('2d');g.drawImage(src,0,0,c.width,c.height);const d=g.getImageData(0,0,c.width,c.height),p=d.data;
-  for(let i=0;i<p.length;i+=4){let y=.299*p[i]+.587*p[i+1]+.114*p[i+2];y=(y-70)*1.45;y=y<0?0:y>255?255:y;p[i]=p[i+1]=p[i+2]=y}
+  const r=findPaper(src)||{x:0,y:0,w:src.width,h:src.height};
+  r.w=Math.min(r.w,src.width-r.x);r.h=Math.min(r.h,src.height-r.y);
+  // Ancho del ticket a ~1400 px (texto legible) sin pasar de 5200 px de alto
+  const k=Math.min(3,1400/r.w,5200/r.h),c=document.createElement('canvas');c.width=Math.round(r.w*k);c.height=Math.round(r.h*k);
+  const g=c.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(src,r.x,r.y,r.w,r.h,0,0,c.width,c.height);
+  const d=g.getImageData(0,0,c.width,c.height),p=d.data;
+  for(let i=0;i<p.length;i+=4){let y=.299*p[i]+.587*p[i+1]+.114*p[i+2];y=(y-60)*1.5;y=y<0?0:y>255?255:y;p[i]=p[i+1]=p[i+2]=y}
   g.putImageData(d,0,0);return c;
 }
 const scriptP={};
