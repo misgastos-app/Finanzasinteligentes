@@ -1,6 +1,6 @@
 // Finanzas Inteligentes – funciona sin internet.
 // Cambia el número de versión cada vez que subas una versión nueva de la app.
-const CACHE = 'finanzas-v9';
+const CACHE = 'finanzas-v10';
 const CORE = ['./', './index.html', './manifest.json', './icon.png'];
 
 self.addEventListener('install', e => {
